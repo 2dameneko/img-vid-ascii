@@ -83,13 +83,20 @@ def resolve_ffmpeg_paths():
                 _local_tool(local, FFPROBE_FALLBACK))
     try:
         import ffmpeg_downloader as ffdl
-        return ffdl.ffmpeg_path, ffdl.ffplay_path, ffdl.ffprobe_path
+        ffmpeg_path, ffplay_path, ffprobe_path = (ffdl.ffmpeg_path,
+                                                  ffdl.ffplay_path,
+                                                  ffdl.ffprobe_path)
+        # ffdl returns None when the package is installed but ffmpeg was
+        # never downloaded — that is not a usable path
+        if ffmpeg_path:
+            return (ffmpeg_path, ffplay_path or FFPLAY_FALLBACK,
+                    ffprobe_path or FFPROBE_FALLBACK)
     except ImportError:
-        return FFMPEG_FALLBACK, FFPLAY_FALLBACK, FFPROBE_FALLBACK
+        pass
     except Exception as e:
         print(f"Warning: Could not get ffmpeg paths from ffmpeg-downloader: {e}")
         print("Falling back to system ffmpeg.")
-        return FFMPEG_FALLBACK, FFPLAY_FALLBACK, FFPROBE_FALLBACK
+    return FFMPEG_FALLBACK, FFPLAY_FALLBACK, FFPROBE_FALLBACK
 
 
 def setup_ffmpeg():

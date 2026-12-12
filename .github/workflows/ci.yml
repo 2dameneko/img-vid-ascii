@@ -26,6 +26,9 @@ jobs:
         run: |
           python -m pip install --upgrade pip
           pip install -r requirements.txt -r requirements-dev.txt
+      - name: Install ffmpeg (Windows)
+        if: runner.os == 'Windows'
+        run: ffdl install
       - name: Run tests
         run: python -m pytest tests -q
 
@@ -42,11 +45,13 @@ jobs:
         run: |
           python -m pip install --upgrade pip
           pip install -r requirements.txt -r requirements-dev.txt
+      - name: Install ffmpeg
+        run: ffdl install
       - name: Build ascii_core wheel
         run: maturin build --release -m rust/ascii_core/Cargo.toml -i python
       - name: Install wheel and test with Rust backend
         shell: bash
         run: |
-          pip install target/wheels/ascii_core-*.whl
+          pip install rust/ascii_core/target/wheels/ascii_core-*.whl
           python -c "import ascii_core; print('ascii_core', ascii_core.__version__)"
           python -m pytest tests -q
