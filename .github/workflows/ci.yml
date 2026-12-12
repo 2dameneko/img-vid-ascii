@@ -28,7 +28,7 @@ jobs:
           pip install -r requirements.txt -r requirements-dev.txt
       - name: Install ffmpeg (Windows)
         if: runner.os == 'Windows'
-        run: ffdl install
+        run: choco install ffmpeg -y --no-progress
       - name: Run tests
         run: python -m pytest tests -q
 
@@ -46,7 +46,7 @@ jobs:
           python -m pip install --upgrade pip
           pip install -r requirements.txt -r requirements-dev.txt
       - name: Install ffmpeg
-        run: ffdl install
+        run: choco install ffmpeg -y --no-progress
       - name: Build ascii_core wheel
         run: maturin build --release -m rust/ascii_core/Cargo.toml -i python
       - name: Install wheel and test with Rust backend
