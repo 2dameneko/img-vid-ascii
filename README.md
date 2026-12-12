@@ -1,111 +1,170 @@
-# img-vid-ascii: Next-Gen ASCII Art Transformation
+# img-vid-ascii
 
-**Transform images and videos into stunning ASCII and unicode art and back** with speed and quality. This isn't just another converter - it's a complete toolkit that preserves audio, maintains quality, and delivers performance.
+**Two-way ASCII art toolkit for images and videos** — convert to a compact
+`.ascii` format and back, play anything live in your terminal or in a GUI
+window, and mirror your desktop in ASCII — with original audio preserved.
 
-[![Bad Apple!! PV Demo](https://raw.githubusercontent.com/2dameneko/img-vid-ascii/main/samples/video/Bad_Apple_PV_demo.ascii_demo.thumb.jpg)](https://raw.githubusercontent.com/2dameneko/img-vid-ascii/main/samples/video/Bad_Apple_PV_demo.ascii_demo.mp4)
+[![Bad Apple PV demo — reconstructed from .ascii, original audio](https://raw.githubusercontent.com/2dameneko/img-vid-ascii/main/samples/video/Bad_Apple_PV_demo.ascii_demo.thumb.jpg)](https://raw.githubusercontent.com/2dameneko/img-vid-ascii/main/samples/video/Bad_Apple_PV_demo.ascii_demo.mp4)
 
-## Why This Stands Out
+*The clip above is a full round trip: video → color `.ascii` with the original
+audio track → MP4 with sound. No quality was "cheated" — the player and the
+reconstructing encoder read the same file.*
 
-**Dual Media Magic**  
-Convert **both images AND videos** seamlessly with a single utility. Your favorite images and clips become mesmerizing ASCII art in seconds.
+**v0.2 in one line:** one `.ascii` file now carries everything — delta-compressed
+frames, 216-color layer, seek table and original AAC audio — so it is enough
+to *play anywhere* and to *rebuild the video bit by bit*; plus three real-time
+players that convert on the fly (terminal, GUI window, desktop mirror).
 
-![3 Shades ASCII](https://raw.githubusercontent.com/2dameneko/img-vid-ascii/main/samples/images/3_shades.ascii.jpg)
+---
 
-**Ultra-Compact .ascii Format**  
-Share creations that are **10–100× smaller** than originals! A 50MB video becomes a 1.5MB `.ascii` file — perfect for messaging and storage.
+## What's new in 0.2
 
-**Perfect Audio Preservation**  
-Enjoy videos with **original, untouched audio quality**. Soundtracks remain crystal clear and perfectly synced.
+- **`.ascii` v2 format** — row-copy delta frames + keyframe/seek table (instant
+  seeking), per-cell 216-color palette, optional half-block mode (2× vertical
+  resolution), embedded audio. v1 files still play and still convert back.
+- **Real-time terminal player** (`asciiplay`) — plays `.ascii` files *and*
+  converts plain videos/images live (no temp files), playlists whole folders,
+  full hotkey control, tempo survives pause/seek.
+- **GUI viewer** (`asciiwin`) — the same live pipeline in a native window:
+  color glyphs, wheel zoom, all the hotkeys, export any frame to `.ascii`/`.png`.
+- **Desktop mirror** (`asciidesk`) — the window turns into a portal: it shows
+  the screen area *under it* in live ASCII (composited via PrintWindow, so the
+  screen never flickers and the mirror never shows itself).
+- **Presets** — `--preset terminal|share|archive` picks format/colors/dither/width.
+- **Auto everything** — ffmpeg/ffplay/ffprobe are auto-detected (bundled folder
+  first), hardware encoders (NVENC/QSV/AMF) are auto-picked and benchmarked once.
+- **Dithering is opt-in now** (`--dither bayer|fs`) — the raw pipeline got good
+  enough that dither is a style choice, not a default.
 
-**Lightning-Fast Processing**  
-Experience **3–5× realtime conversion speeds**. GPU acceleration makes reconstruction back to MP4 blazing fast.
+## Gallery
 
-![1 Blocks Style](https://raw.githubusercontent.com/2dameneko/img-vid-ascii/main/samples/images/1_blocks.ascii.jpg)
+Everything below is produced by the tools in this repo, in one command each.
 
-## Key Dependencies
+**Round trip, side by side** — original (left) vs `.ascii` reconstruction (right),
+`img2ascii winter_lights.jpg -w 200 --color`:
 
-**OpenCV-Python**  
-Handles core media processing — image/video loading, grayscale conversion, and smart contrast enhancement.
+| Original | ASCII (color) |
+|---|---|
+| ![original](https://raw.githubusercontent.com/2dameneko/img-vid-ascii/main/samples/images/winter_lights.jpg) | ![ascii](https://raw.githubusercontent.com/2dameneko/img-vid-ascii/main/samples/images/winter_lights_standard_color.ascii.jpg) |
 
-**FFmpeg-Downloader**  
-Automatically installs and configures FFmpeg for seamless audio extraction and embedding without quality loss.
+**Classic monochrome** — the `standard` char set, no color layer
+(`img2ascii birch.jpg -w 180` / `img2ascii star.jpg -w 180`):
 
-**Numba**  
-Supercharges reconstruction with JIT compilation, delivering GPU-like speeds for ASCII-to-video conversion.
+| ![birch](https://raw.githubusercontent.com/2dameneko/img-vid-ascii/main/samples/images/birch_standard_mono.ascii.jpg) | ![star](https://raw.githubusercontent.com/2dameneko/img-vid-ascii/main/samples/images/star_standard_mono.ascii.jpg) |
+|---|---|
 
-**Pillow**  
-Powers professional font rendering during reconstruction, supporting custom character sets and anti-aliased text.
+**Color half-blocks** (`img2ascii star.jpg -w 180 --halfblocks`) — every cell
+is two color sub-rows, doubling vertical resolution:
 
-**Complete Round-Trip Workflow**  
-```mermaid
-graph LR
-    A[Original] -->|2_convert_to_ascii| B[Tiny .ascii File]
-    B -->|3_play_ascii| C[Terminal Playback]
-    B -->|4_convert_from_ascii| D[Shareable Media]
+![star half-blocks](https://raw.githubusercontent.com/2dameneko/img-vid-ascii/main/samples/images/star_half.ascii.jpg)
+
+20 charsets ship in the box — from `standard`/`complex` text to `blocks`,
+`shades`, `runic`, `geo`, and mix variants.
+
+## Video samples
+
+| Source | `.ascii` | Round-trip demo |
+|---|---|---|
+| 8 s AMV clip, 640×480 (887 KB re-encode) | 385 KB, color, v2 | [▶ MP4 reconstructed from the `.ascii`](https://raw.githubusercontent.com/2dameneko/img-vid-ascii/main/samples/video/AMV_anime_demo.ascii_demo.mp4) |
+| 7 s night drive, 640×360 (761 KB) | 222 KB, half-blocks | [▶ MP4 reconstructed from the `.ascii`](https://raw.githubusercontent.com/2dameneko/img-vid-ascii/main/samples/video/night_drive.ascii_demo.mp4) |
+| Bad Apple PV demo, with audio | 8.4 MB, color, v2 | [▶ MP4 reconstructed from the `.ascii`](https://raw.githubusercontent.com/2dameneko/img-vid-ascii/main/samples/video/Bad_Apple_PV_demo.ascii_demo.mp4) |
+
+[![night drive — half-block color](https://raw.githubusercontent.com/2dameneko/img-vid-ascii/main/samples/video/night_drive.ascii_demo.thumb.jpg)](https://raw.githubusercontent.com/2dameneko/img-vid-ascii/main/samples/video/night_drive.ascii_demo.mp4)
+
+A 1080p / 4981-frame source video (~26 MB) becomes **5.9 MB** (v1 classic) or
+**8.4 MB** (v2 with colors and audio). Compactness vs. typical distribution
+codecs is roughly 3–10×; vs. raw/uncompressed frames it is orders of magnitude.
+The point is not only size — the file is *text-first*, seekable, playable in a
+terminal, and fully reversible.
+
+## Installation
+
+```bash
+pip install .
 ```
 
-**Unlimited Creativity**  
-Choose from any character sets or create your own! Specialized fonts bring runic symbols and geometric shapes to life.
+That's it. `ffmpeg` is found automatically (a `ffmpeg\` folder next to the
+package, then `ffmpeg-downloader`, then `PATH`). No other dependencies are
+required for images and `.ascii` files; OpenCV and numpy pull in with pip.
 
-![5 Blocks Style](https://raw.githubusercontent.com/2dameneko/img-vid-ascii/main/samples/images/5_blocks.ascii.jpg)
+## One file does everything
 
-## Quick Start
+```bash
+# video / image -> .ascii  (folders work too, recursively)
+img2ascii clip.mp4                    # auto width from terminal size
+img2ascii photo.jpg --preset share    # colors + delta frames, width 160
+img2ascii vid\ -w 120 --color         # convert a whole folder
 
-1. **Install**  
-   ```bash
-   git clone https://github.com/2dameneko/img-vid-ascii
-   cd img-vid-ascii
-   0_install
-   ```
+# .ascii -> video / image  (the reverse tool)
+ascii2video clip.ascii                  # rebuilds MP4 (audio comes back too)
 
-2. **Convert & Play**  
-   ```bash
-   2_convert_to_ascii "your_video.mp4"
-   3_play_ascii "your_video.ascii"
-   ```
+# play, don't convert
+asciiplay clip.mp4                    # live terminal ASCII, no temp file
+asciiplay my.ascii                    # play a converted file, with audio
+asciiwin video.mp4                    # same, in a GUI window
+asciidesk                             # mirror the desktop under the window
+```
 
-[![Dance Animation Demo](https://raw.githubusercontent.com/2dameneko/img-vid-ascii/main/samples/video/dance_mixer_standard.ascii_demo.thumb.jpg)](https://raw.githubusercontent.com/2dameneko/img-vid-ascii/main/samples/video/dance_mixer_standard.ascii_demo.mp4)
+A `.ascii` file is self-sufficient: frames, char set, FPS, colors, seek table
+and audio all live inside (ZIP container with a binary v2 body). Delete the
+original — the `.ascii` still plays in the terminal, plays in the GUI, renders
+back to MP4, and opens in the browser viewer.
 
-3. **Share Everywhere**  
-   ```bash
-   convert_from_ascii "your_video.ascii"
-   ```
+### Hotkeys (all players)
 
-**Share**  
-Send the tiny `.ascii` file to friends — they'll see the full show with original audio!
+`SPACE` pause · `J/K` or `←/→` seek · `C` color · `N` char set · `D` dither ·
+`T` half-blocks · `S` smooth resampling · `+/-` internal ASCII width · `W` save
+current frame as `.ascii` · `V` save as `.mp4` · `G/P/R` frame exports ·
+`PgUp/PgDn` prev/next file · `F1` help · `Q` quit. Loops by default;
+`--no-repeat` to stop after one pass.
 
-![4 Blocks Style](https://raw.githubusercontent.com/2dameneko/img-vid-ascii/main/samples/images/4_blocks.ascii.jpg)
+## Speed
 
-**Transform Back**  
-Create a viral social media version from the reconstructed MP4.
+Benchmark on the test machine (8 s 1080p clip, width 160–240; higher is better):
 
-## Technical Details
+| metric | plain Python | + optional Rust core (`ascii_core`) |
+|---|---|---|
+| video → `.ascii`, frames/s | **386** | 382 |
+| frame → ASCII micro-batch, frames/s | 1 797 | — |
+| `.ascii` → MP4, frames/s | 41 | **64** |
+| full 4 981-frame reconstruction, wall time | 121 s | **78 s** |
 
-**Audio Perfection**  
-Original audio extracted without re-encoding.
+Real-time players: conversion runs at 220–340 frames/s on ordinary 640×480
+input, i.e. faster than any video plays, so `asciiplay`/`asciiwin` stream plain
+video files live with zero pre-conversion and instant hotkey reconfiguration
+(change char set or color *while* it plays — the pending frame re-renders
+immediately).
 
-**GPU-Powered Reconstruction**  
-Supports NVIDIA CUDA, AMD AMF, and Intel QSV for fast conversion.
+## The `.ascii` format (v2)
 
-**Smart Compression**  
-Internal ZIP-based format with metadata and audio preservation.
+- **ZIP container** (`video.ascii` + optional `audio.aac`) — survives being
+  emailed, renamed, dragged into a player.
+- **v1** (2019-style) — plain text frames, still fully supported both ways.
+- **v2** — binary body: keyframes + row-copy deltas (~3–8× smaller than v1 at
+  the same quality), a seek table for O(log n) jumps, per-cell 6×6×6 color
+  layer, optional half-block encoding, optional VFR timestamps.
+- **20 charsets** — from `standard`/`complex` text to `blocks`, `shades`,
+  `runic`, `geo`, and mix variants.
+- **Colors** are stored as a 216-entry palette per cell (terminal-safe), and
+  half-block mode encodes two colored rows per character cell.
 
-## Character Gallery
+## Experimental
 
-![2 Standard Style](https://raw.githubusercontent.com/2dameneko/img-vid-ascii/main/samples/images/2_standard.ascii.jpg)  
-![6 Standard Style](https://raw.githubusercontent.com/2dameneko/img-vid-ascii/main/samples/images/6_standard.ascii.jpg)
+Short list of things that work but are not polished yet:
 
-## Video Showcase
+- **`rust/ascii_core`** — optional PyO3/rayon accelerator (mapping + atlas
+  renderer + Floyd-Steinberg): speeds recording up ~60%, zero-regression path
+  back to numpy.
+- **Browser viewer** — `tools/viewer.html`, drop any `.ascii` on it (colors +
+  audio work, no server needed).
+- **Docker image** and Windows `.bat` launchers in `Experimental\`.
+- The desktop mirror (`asciidesk`) has capture caveats on DRM/exotic windows —
+  a `--capture screen` fallback exists.
 
-[![ZAKO ASCII Demo](https://raw.githubusercontent.com/2dameneko/img-vid-ascii/main/samples/video/ZAKO_blocks.ascii_demo.thumb.jpg)](https://raw.githubusercontent.com/2dameneko/img-vid-ascii/main/samples/video/ZAKO_blocks.ascii_demo.mp4)
+## Documentation
 
-## Join the ASCII Revolution!
-Rediscover your media through the beauty of ASCII!
+- `CHANGELOG.md` — every release, with benchmark tables
 
 ## License
-[Apache License 2.0](https://www.apache.org/licenses/LICENSE-2.0)
 
-## Credits
-* FFmpeg: [FFmpeg](https://ffmpeg.org/)
-* Runic font: [BabelStone Runic](https://www.babelstone.co.uk/Fonts/Runic.html)
-* Monospace font: [Cascadia Code](https://github.com/microsoft/cascadia-code)
+MIT — see `LICENSE`.

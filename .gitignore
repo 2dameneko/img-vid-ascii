@@ -3,6 +3,9 @@ venv/
 env/
 *.venv
 
+# Internal working notes (not shipped with the repo)
+docs/
+
 # Python cache and compiled files
 __pycache__/
 *.pyc
@@ -33,6 +36,11 @@ dist/
 *.flac
 *.m4a
 
+# Player hotkey exports (G/P/R/V) sitting next to their sources
+*_frame.png
+*_frame.jpg
+*_frame.txt
+
 # OS-specific files
 .DS_Store
 Thumbs.db
@@ -46,6 +54,25 @@ $RECYCLE.BIN/
 *.swo
 
 
+# Rust build artifacts
+target/
+rust/target/
+
+# Python test/dev cache
+.pytest_cache/
+.coverage
+
 # Allow all files in samples/ and its subdirectories
 !samples/
 !samples/**/*
+
+# Benchmark input clip (regenerate: see docs/DEVELOPMENT.md)
+!benches/clip_8s.mp4
+# generated demo media (recreate with demos/make_demos.py)
+demos/*.ascii
+demos/*.mp4
+
+# local install payload and runtime caches (kept inside the installation folder)
+ffmpeg/
+.tmp/
+.cache/

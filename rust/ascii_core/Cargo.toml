@@ -1,0 +1,21 @@
+[package]
+name = "ascii_core"
+version = "0.1.0"
+edition = "2021"
+description = "Rust hot paths for img-vid-ascii (char indexing + glyph atlas rendering)"
+license = "Apache-2.0"
+
+[lib]
+name = "ascii_core"
+crate-type = ["cdylib"]
+
+[dependencies]
+pyo3 = { version = "0.23", features = ["abi3-py38", "extension-module"] }
+numpy = "0.23"
+ndarray = "0.16"
+rayon = "1.10"
+
+[profile.release]
+lto = true
+codegen-units = 1
+opt-level = 3

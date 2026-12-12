@@ -1,0 +1,3 @@
+# Dev/test dependencies (install on top of requirements.txt)
+pytest
+maturin      # only needed to build rust/ascii_core

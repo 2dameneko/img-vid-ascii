@@ -26,7 +26,7 @@ CHAR_SETS = {
         'name': 'Standard6 ASCII'
     },
     'standard7': {
-        'chars': " `.,-:~;+*#%$@",
+        'chars': " `.,:-;~=+*#%$@",
         'name': 'Standard7 ASCII'
     },    
     'standard_alt': {
@@ -38,7 +38,7 @@ CHAR_SETS = {
         'name': 'Complex ASCII '
     },
     'complex_alt': {
-        'chars': " `.-':_,^=;><+!rc*/z?sLTv)J7(|Fi\{C\}fI31tlu[neoZ5Yxjya]2ESwqkP6h9d4VpOGbUAKXHm8RD#$Bg0MNWQ%&@",
+        'chars': " `.-':_,^=;><+!rc*/z?sLTv)J7(|Fi{C}fI31tlu[neoZ5Yxjya]2ESwqkP6h9d4VpOGbUAKXHm8RD#$Bg0MNWQ%&@",
         'name': 'Complex ASCII Alternative'
     },
     'fine': {

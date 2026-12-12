@@ -1,0 +1,47 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "img-vid-ascii"
+version = "0.2.0"
+description = "Two-way image/video <-> compact .ascii converter with audio, terminal player and MP4/GIF reconstruction"
+readme = "README.md"
+requires-python = ">=3.10"
+license = { text = "Apache-2.0" }
+authors = [{ name = "2dameneko" }]
+keywords = ["ascii", "ascii-art", "video", "converter", "terminal", "unicode"]
+classifiers = [
+    "Programming Language :: Python :: 3",
+    "Environment :: Console",
+    "Topic :: Multimedia :: Graphics :: Graphics Conversion",
+]
+dependencies = [
+    "opencv-python>=4.10",
+    "numpy>=1.26",
+    "pillow>=10",
+    "ffmpeg-downloader>=0.3",
+    "tqdm>=4.66",
+]
+
+[project.optional-dependencies]
+numba = ["numba>=0.60"]
+dev = ["pytest", "maturin"]
+
+[project.scripts]
+img2ascii = "ascii_converter:main"
+asciiplay = "ascii_player:main"
+ascii2video = "ascii_recorder:main"
+asciiwin = "ascii_window:main"
+asciidesk = "ascii_desktop:main"
+
+[project.urls]
+Homepage = "https://github.com/2dameneko/img-vid-ascii"
+
+[tool.setuptools]
+package-dir = { "" = "src" }
+py-modules = ["ascii_common", "ascii_converter", "ascii_player", "ascii_recorder",
+              "ascii_window", "ascii_desktop", "charsets"]
+
+[tool.setuptools.package-data]
+"*" = ["*.ttf"]

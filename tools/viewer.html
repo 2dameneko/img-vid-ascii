@@ -1,0 +1,234 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>ASCII Video Viewer — img-vid-ascii</title>
+<style>
+  :root { color-scheme: dark; }
+  body { background:#000; color:#ddd; font-family: system-ui, sans-serif; margin:0;
+         display:flex; flex-direction:column; height:100vh; }
+  header { padding:8px 14px; display:flex; gap:12px; align-items:center; flex-wrap:wrap;
+           border-bottom:1px solid #222; }
+  header b { color:#8fd47a; }
+  #stage { flex:1; display:flex; align-items:center; justify-content:center; overflow:hidden; }
+  canvas { image-rendering: pixelated; }
+  #info { font-size:12px; color:#888; }
+  .btn { background:#1d3521; color:#cfe9c4; border:1px solid #375c3d; padding:4px 12px;
+         border-radius:6px; cursor:pointer; }
+  input[type=range] { width:220px; }
+  #drop { position:fixed; inset:0; display:flex; align-items:center; justify-content:center;
+          font-size:22px; color:#6c6; background:rgba(0,0,0,.85); z-index:10; }
+  #drop.hidden { display:none; }
+</style>
+</head>
+<body>
+<header>
+  <b>ASCII Viewer</b>
+  <input type="file" id="file" accept=".ascii">
+  <button class="btn" id="play">⏯</button>
+  <input type="range" id="seek" min="0" max="0" value="0">
+  <span id="info">open a .ascii file</span>
+</header>
+<div id="stage"><canvas id="cv"></canvas></div>
+<div id="drop">drop a .ascii file anywhere (audio track inside the file plays too)</div>
+<script src="https://cdn.jsdelivr.net/npm/fflate@0.8.2/umd/index.js"></script>
+<script>
+'use strict';
+const cv = document.getElementById('cv'), ctx = cv.getContext('2d');
+const info = document.getElementById('info'), seekEl = document.getElementById('seek');
+const drop = document.getElementById('drop');
+let src = null, audioBlob = null, audioUrl = null, currentFrame = 0, playing = true, raf = null;
+let palette = []; for (let r=0;r<6;r++) for (let g=0;g<6;g++) for (let b=0;b<6;b++)
+  palette.push([r*51,g*51,b*51]);
+
+// ---------- zip ----------
+async function readContainer(buf) {
+  const u8 = new Uint8Array(buf);
+  if (u8[0] === 0x50 && u8[1] === 0x4B) {          // ZIP
+    const z = fflate.unzipSync(u8);
+    const ascii = z['video.ascii'] || z[Object.keys(z).find(n => n.endsWith('.ascii'))];
+    const audio = z['audio.aac'];
+    return { body: ascii, audio: audio ? new Blob([audio], {type:'audio/aac'}) : null };
+  }
+  return { body: u8, audio: null };
+}
+
+// ---------- format ----------
+function parseHeader(u8) {
+  let nl = u8.indexOf(0x0A);
+  const meta = JSON.parse(new TextDecoder().decode(u8.subarray(0, nl)));
+  return { meta, body: u8.subarray(nl + 1) };
+}
+
+class Source {
+  constructor(meta, body) {
+    this.meta = meta; this.body = body;
+    this.w = meta.width; this.h = meta.height;
+    this.format = meta.format || 1;
+    this.hasColor = !!meta.has_color;
+    this.half = !!meta.halfblocks;
+    this.colorH = meta.color_height || meta.height;
+    this.kfi = meta.keyframe_interval || 300;
+    this.texts = null; this.colors = null;
+    if (this.format < 2) this.loadV1(); else this.scanV2();
+  }
+  loadV1() {
+    const sep = '='.repeat(this.w);
+    const text = new TextDecoder().decode(this.body);
+    const out = []; let cur = [];
+    for (let line of text.split('\n')) {
+      if (line === sep && cur.length >= this.h) { out.push(cur.slice(0, this.h)); cur = []; }
+      else cur.push(line);
+    }
+    if (cur.some(l => l.trim())) out.push(cur.slice(0, this.h));
+    this.texts = out.map(f => f.length === this.h ? f.join('\n') :
+        f.concat(Array(this.h - f.length).fill('')).join('\n'));
+    this.count = this.texts.length;
+  }
+  scanV2() {
+    this.offsets = []; let p = 0; const b = this.body; const dv = new DataView(b.buffer, b.byteOffset);
+    while (p < b.length) {
+      this.offsets.push(p);
+      const flags = b[p]; const tl = dv.getUint32(p + 1, true); p += 5 + tl;
+      if (flags & 4) { const cl = dv.getUint32(p, true); p += 4 + cl; }
+    }
+    this.count = this.offsets.length;
+    this._upto = -1; this._text = ''; this._colors = null;
+  }
+  v2RowDecode(payload, prevText) {
+    const prev = prevText ? prevText.split('\n') : [];
+    const out = []; let p = 0; const dv = new DataView(payload.buffer, payload.byteOffset, payload.byteLength);
+    while (p < payload.length) {
+      if (payload[p] === 1) { out.push(prev[out.length] || ''); p += 1; }
+      else { const l = dv.getUint16(p + 1, true); p += 3;
+             out.push(new TextDecoder().decode(payload.subarray(p, p + l))); p += l; }
+    }
+    return out.join('\n');
+  }
+  frame(i) {
+    if (this.format < 2) return [this.texts[i], null];
+    const b = this.body, dv = new DataView(b.buffer, b.byteOffset);
+    if (i < this._upto) {
+      const kf = Math.floor(i / this.kfi) * this.kfi;
+      this._upto = kf - 1; this._text = ''; this._colors = null;
+    }
+    let p = this.offsets[Math.max(this._upto + 1, 0)];
+    while (this._upto < i) {
+      const flags = b[p]; const mode = flags & 3;
+      const tl = dv.getUint32(p + 1, true);
+      let payload = b.subarray(p + 5, p + 5 + tl); p += 5 + tl;
+      let colors = null;
+      if (flags & 4) {
+        const cl = dv.getUint32(p, true);
+        colors = b.subarray(p + 4, p + 4 + cl); p += 4 + cl;
+        if (mode === 1 && this._colors) {
+          const x = new Uint8Array(colors.length);
+          for (let k = 0; k < colors.length; k++) x[k] = colors[k] ^ this._colors[k];
+          colors = x;
+        }
+      }
+      if (mode === 1) this._text = this.v2RowDecode(payload, this._text);
+      else { this._text = new TextDecoder().decode(payload); }
+      this._colors = colors;
+      this._upto++;
+    }
+    return [this._text, this._colors];
+  }
+}
+
+// ---------- rendering ----------
+const CELL_W = 10, CELL_H = 20;
+function render(i) {
+  if (!src || i >= src.count) return;
+  const [text, colors] = src.frame(i);
+  const lines = text.split('\n');
+  const W = src.w * CELL_W, H = src.h * CELL_H;
+  if (cv.width !== W) { cv.width = W; cv.height = H; }
+  ctx.fillStyle = '#000'; ctx.fillRect(0, 0, W, H);
+  ctx.font = `${CELL_H - 3}px Cascadia Code, Consolas, monospace`;
+  ctx.textBaseline = 'top';
+  if (src.hasColor && colors) {
+    if (src.half) {
+      const top = [], bot = [];
+      for (let y = 0; y < src.h; y++) {
+        const a = colors.subarray(2 * y * src.w, (2 * y + 1) * src.w);
+        const b2 = colors.subarray((2 * y + 1) * src.w, (2 * y + 2) * src.w);
+        for (let x = 0; x < src.w; x++) {
+          const [r1,g1,b1] = palette[a[x]], [r2,g2,b2_] = palette[b2[x]];
+          ctx.fillStyle = `rgb(${r1},${g1},${b1})`;
+          ctx.fillRect(x*CELL_W, y*CELL_H, CELL_W, CELL_H/2);
+          ctx.fillStyle = `rgb(${r2},${g2},${b2_})`;
+          ctx.fillRect(x*CELL_W, y*CELL_H + CELL_H/2, CELL_W, CELL_H/2);
+        }
+      }
+    } else {
+      for (let y = 0; y < Math.min(src.h, lines.length); y++) {
+        const row = colors.subarray(y * src.w, (y + 1) * src.w);
+        const line = lines[y] || '';
+        for (let x = 0; x < Math.min(src.w, line.length); x++) {
+          const ch = line[x];
+          if (ch === ' ') continue;
+          const [r,g,b] = palette[row[x]];
+          ctx.fillStyle = `rgb(${r},${g},${b})`;
+          ctx.fillText(ch, x * CELL_W, y * CELL_H + 2);
+        }
+      }
+    }
+  } else {
+    ctx.fillStyle = '#e8e8e8';
+    for (let y = 0; y < Math.min(src.h, lines.length); y++)
+      ctx.fillText(lines[y], 0, y * CELL_H + 2);
+  }
+  seekEl.value = i;
+  info.textContent = `${i + 1}/${src.count} frames · ${src.w}x${src.h}`
+    + (src.hasColor ? ' · color' : '') + (src.half ? ' · half-blocks' : '')
+    + ` · format v${src.format}`;
+}
+
+// ---------- playback ----------
+let nextT = 0;
+function loop(t) {
+  if (playing && src && nextT <= t) {
+    render(currentFrame);
+    currentFrame = (currentFrame + 1) % src.count;
+    nextT = t + 1000 / (src.meta.fps || 30);
+  }
+  raf = requestAnimationFrame(loop);
+}
+
+async function openFile(file) {
+  const { body, audio } = await readContainer(await file.arrayBuffer());
+  const { meta, body: frames } = parseHeader(body);
+  src = new Source(meta, frames);
+  currentFrame = 0; playing = true;
+  if (audio) {
+    if (audioUrl) URL.revokeObjectURL(audioUrl);
+    audioBlob = audio; audioUrl = URL.createObjectURL(audio);
+    const a = new Audio(audioUrl); a.play().catch(()=>{});
+  }
+  seekEl.max = src.count - 1;
+  render(0);
+  drop.classList.add('hidden');
+}
+
+document.getElementById('file').addEventListener('change', e => openFile(e.target.files[0]));
+document.getElementById('play').onclick = () => {
+  playing = !playing;
+  if (audioUrl) { const a = document.querySelectorAll('audio'); }
+};
+seekEl.oninput = () => { currentFrame = +seekEl.value; render(currentFrame); };
+window.addEventListener('dragover', e => e.preventDefault());
+window.addEventListener('drop', e => { e.preventDefault(); openFile(e.dataTransfer.files[0]); });
+// auto-load via ?file=URL (works when served over http)
+const auto = new URLSearchParams(location.search).get('file');
+if (auto) fetch(auto).then(r => r.arrayBuffer()).then(async buf => {
+  const { body, audio } = await readContainer(buf);
+  const { meta, body: frames } = parseHeader(body);
+  src = new Source(meta, frames);
+  seekEl.max = src.count - 1;
+  render(0); drop.classList.add('hidden');
+}).catch(e => info.textContent = 'failed to load: ' + e);
+raf = requestAnimationFrame(loop);
+</script>
+</body>
+</html>
